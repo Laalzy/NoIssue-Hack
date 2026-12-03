@@ -1,9 +1,10 @@
 using System;
+using System.Globalization;
 using MelonLoader;
 using UnityEngine;
 using Il2Cpp;
-using Il2CppInterop;
 using Il2CppInterop.Runtime;
+using HarmonyLib;
 
 [assembly: MelonInfo(typeof(L0LeRModMenu.MainMod), "Issue Hack Recoded", "1.0.0", "Sealeen")]
 [assembly: MelonGame(null, null)]
@@ -12,16 +13,23 @@ namespace L0LeRModMenu
 {
     public class MainMod : MelonMod
     {
-        private bool _isOpen = false;
-        private Rect _windowRect = new Rect(100, 100, 450, 500);
-        private int _currentTab = 0;
+        public static bool IsMenuOpen { get; private set; } = false;
 
-        // bools
-        // Baby
+        private Rect _windowRect = new Rect(100, 100, 450, 520);
+        private int _currentTab = 0;
+        private Vector2 _scrollPos = Vector2.zero;
+        private GUI.WindowFunction _windowFunc;
+
+        private bool _loopStates = false;
+
+        private AI_Baby _cachedBaby;
+        private AI_Granny _cachedGranny;
+        private Eyes_Granny _cachedGrannyEyes;
+        private AI_Grandpa _cachedGrandpa;
+
         private bool _babyCallGranny = false;
         private bool _forceBabyChase = false;
 
-        // nanny
         private bool _grannyAtDishes = false;
         private bool _grannyAtPiano = false;
         private string _grannyDoorDistanceStr = "3.0";
@@ -39,7 +47,6 @@ namespace L0LeRModMenu
         private string _grannyWalkAnimStr = "1.0";
         private string _grannyWalkSpeedStr = "2.0";
 
-        // ded
         private bool _dedAtCams = false;
         private bool _dedAtRadio = false;
         private string _dedKillDistanceStr = "1.5";
@@ -59,25 +66,51 @@ namespace L0LeRModMenu
         {
             if (Input.GetKeyDown(KeyCode.Insert))
             {
-                _isOpen = !_isOpen;
+                IsMenuOpen = !IsMenuOpen;
+                Cursor.lockState = IsMenuOpen ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = IsMenuOpen;
+            }
+
+            if (IsMenuOpen)
+            {
+                if (Cursor.lockState != CursorLockMode.None)
+                    Cursor.lockState = CursorLockMode.None;
+                if (!Cursor.visible)
+                    Cursor.visible = true;
+            }
+
+            if (_loopStates)
+            {
+                ApplyBabyStates();
+                ApplyGrannyStates();
+                ApplyGrandpaStates();
             }
         }
 
         public override void OnGUI()
         {
-            if (!_isOpen) return;
+            if (!IsMenuOpen) return;
+
+            if (_windowFunc == null)
+            {
+                _windowFunc = DelegateSupport.ConvertDelegate<GUI.WindowFunction>(new Action<int>(DrawMenu));
+            }
 
             GUI.skin.window.normal.textColor = Color.white;
-            _windowRect = GUI.Window(0, _windowRect, (GUI.WindowFunction)DrawMenu, "<color=white><b>Issue's Hack Recode</b></color>");
+            _windowRect = GUI.Window(0, _windowRect, _windowFunc, "<color=white><b>Issue's Hack Recode</b></color>");
         }
 
         private void DrawMenu(int windowID)
         {
-            GUI.DragWindow(new Rect(0, 0, 450, 20));
+            GUI.DragWindow(new Rect(0, 0, _windowRect.width, 20));
+
+            _loopStates = GUILayout.Toggle(_loopStates, "Loop AI States (удерживать флаги каждый кадр)");
+            GUILayout.Space(5);
 
             string[] tabs = { "Baby_AI", "Granny_AI", "Grandpa_AI" };
             _currentTab = GUILayout.Toolbar(_currentTab, tabs);
 
+            _scrollPos = GUILayout.BeginScrollView(_scrollPos);
             GUILayout.BeginVertical();
             GUILayout.Space(10);
 
@@ -95,9 +128,9 @@ namespace L0LeRModMenu
             }
 
             GUILayout.EndVertical();
+            GUILayout.EndScrollView();
         }
 
-        // baby label
         private void DrawBabyTab()
         {
             GUILayout.Label("<b>Baby manipulation</b>");
@@ -105,19 +138,23 @@ namespace L0LeRModMenu
             _babyCallGranny = GUILayout.Toggle(_babyCallGranny, "Call Granny");
             _forceBabyChase = GUILayout.Toggle(_forceBabyChase, "Force Baby Chase Player");
 
+            GUILayout.Space(10);
+
             if (GUILayout.Button("Apply", GUILayout.Width(100)))
             {
-                var baby = UnityEngine.Object.FindObjectOfType<AI_Baby>();
-                if (baby != null)
+                _cachedBaby = UnityEngine.Object.FindObjectOfType<AI_Baby>();
+                if (_cachedBaby != null)
                 {
-                    baby.CalledGranny = _babyCallGranny;
-                    baby.Chasing = _forceBabyChase;
+                    ApplyBabyStates();
                     MelonLogger.Msg("Baby pop");
+                }
+                else
+                {
+                    MelonLogger.Warning("AI_Baby not found on scene!");
                 }
             }
         }
 
-        // nanny label
         private void DrawGrannyTab()
         {
             GUILayout.Label("<b>Granny manipulation</b>");
@@ -133,34 +170,19 @@ namespace L0LeRModMenu
 
             GUILayout.Space(5);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny DoorDistance:", GUILayout.Width(150));
-            _grannyDoorDistanceStr = GUILayout.TextField(_grannyDoorDistanceStr, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
+            DrawTextField("Granny DoorDistance:", ref _grannyDoorDistanceStr);
+            DrawTextField("Granny KillDistance:", ref _grannyKillDistanceStr);
+            DrawTextField("Granny Eyes Color:", ref _grannyEyesColorStr);
+            DrawTextField("Granny ViewRange:", ref _grannyViewRangeStr);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny KillDistance:", GUILayout.Width(150));
-            _grannyKillDistanceStr = GUILayout.TextField(_grannyKillDistanceStr, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny Eyes Color:", GUILayout.Width(150));
-            _grannyEyesColorStr = GUILayout.TextField(_grannyEyesColorStr, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny ViewRange:", GUILayout.Width(150));
-            _grannyViewRangeStr = GUILayout.TextField(_grannyViewRangeStr, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny RunSpeed / Anim:", GUILayout.Width(150));
+            GUILayout.Label("Granny RunSpeed / Anim:", GUILayout.Width(160));
             _grannyRunSpeedStr = GUILayout.TextField(_grannyRunSpeedStr, GUILayout.Width(50));
             _grannyRunAnimStr = GUILayout.TextField(_grannyRunAnimStr, GUILayout.Width(50));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny WalkSpeed / Anim:", GUILayout.Width(150));
+            GUILayout.Label("Granny WalkSpeed / Anim:", GUILayout.Width(160));
             _grannyWalkSpeedStr = GUILayout.TextField(_grannyWalkSpeedStr, GUILayout.Width(50));
             _grannyWalkAnimStr = GUILayout.TextField(_grannyWalkAnimStr, GUILayout.Width(50));
             GUILayout.EndHorizontal();
@@ -169,38 +191,34 @@ namespace L0LeRModMenu
 
             if (GUILayout.Button("Apply", GUILayout.Width(100)))
             {
-                var granny = UnityEngine.Object.FindObjectOfType<AI_Granny>();
-                if (granny != null)
+                _cachedGranny = UnityEngine.Object.FindObjectOfType<AI_Granny>();
+                _cachedGrannyEyes = UnityEngine.Object.FindObjectOfType<Eyes_Granny>();
+
+                if (_cachedGranny != null)
                 {
-                    granny.AtDishes = _grannyAtDishes;
-                    granny.AtPiano = _grannyAtPiano;
-                    granny.IsAngry = _grannyIsAngry;
-                    granny.IsChasing = _grannyIsChasing;
-                    granny.IsDying = _grannyIsDying;
-                    granny.IsSearching = _grannyIsSearching;
-                    granny.PlacingTrap = _grannyPlacingTrap;
+                    ApplyGrannyStates();
 
-                    if (float.TryParse(_grannyDoorDistanceStr, out float doorDist)) granny.DoorDistance = doorDist;
-                    if (float.TryParse(_grannyKillDistanceStr, out float killDist)) granny.DistanceJumpscare = killDist;
-                    if (float.TryParse(_grannyRunAnimStr, out float runAnim)) granny.Run_Anim = runAnim;
-                    if (float.TryParse(_grannyRunSpeedStr, out float runSpeed)) granny.Run_Speed = runSpeed;
-                    if (float.TryParse(_grannyWalkAnimStr, out float walkAnim)) granny.Walk_Anim = walkAnim;
-                    if (float.TryParse(_grannyWalkSpeedStr, out float walkSpeed)) granny.Walk_Speed = walkSpeed;
+                    if (TryParseFloat(_grannyDoorDistanceStr, out float doorDist)) _cachedGranny.DoorDistance = doorDist;
+                    if (TryParseFloat(_grannyKillDistanceStr, out float killDist)) _cachedGranny.DistanceJumpscare = killDist;
+                    if (TryParseFloat(_grannyRunAnimStr, out float runAnim)) _cachedGranny.Run_Anim = runAnim;
+                    if (TryParseFloat(_grannyRunSpeedStr, out float runSpeed)) _cachedGranny.Run_Speed = runSpeed;
+                    if (TryParseFloat(_grannyWalkAnimStr, out float walkAnim)) _cachedGranny.Walk_Anim = walkAnim;
+                    if (TryParseFloat(_grannyWalkSpeedStr, out float walkSpeed)) _cachedGranny.Walk_Speed = walkSpeed;
 
-                    // fix
-                    var grannyEyes = UnityEngine.Object.FindObjectOfType<Eyes_Granny>(); 
-                    if (grannyEyes != null)
+                    if (_cachedGrannyEyes != null)
                     {
-                        grannyEyes.PlayerSpotted = _forceGrannyChasingEyes;
-                        if (float.TryParse(_grannyViewRangeStr, out float viewRange)) grannyEyes.ViewRange = viewRange;
+                        if (TryParseFloat(_grannyViewRangeStr, out float viewRange)) _cachedGrannyEyes.ViewRange = viewRange;
                     }
 
                     MelonLogger.Msg("granny pop");
                 }
+                else
+                {
+                    MelonLogger.Warning("AI_Granny not found on scene!");
+                }
             }
         }
 
-        // ded panel
         private void DrawGrandpaTab()
         {
             GUILayout.Label("<b>ded manipulation</b>");
@@ -216,24 +234,17 @@ namespace L0LeRModMenu
 
             GUILayout.Space(5);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Ded DoorDistance:", GUILayout.Width(150));
-            _dedDoorDistanceStr = GUILayout.TextField(_dedDoorDistanceStr, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
+            DrawTextField("Ded DoorDistance:", ref _dedDoorDistanceStr);
+            DrawTextField("Ded KillDistance:", ref _dedKillDistanceStr);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Ded KillDistance:", GUILayout.Width(150));
-            _dedKillDistanceStr = GUILayout.TextField(_dedKillDistanceStr, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Ded RunSpeed / Anim:", GUILayout.Width(150));
+            GUILayout.Label("Ded RunSpeed / Anim:", GUILayout.Width(160));
             _dedRunSpeedStr = GUILayout.TextField(_dedRunSpeedStr, GUILayout.Width(50));
             _dedRunAnimStr = GUILayout.TextField(_dedRunAnimStr, GUILayout.Width(50));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Ded WalkSpeed / Anim:", GUILayout.Width(150));
+            GUILayout.Label("Ded WalkSpeed / Anim:", GUILayout.Width(160));
             _dedWalkSpeedStr = GUILayout.TextField(_dedWalkSpeedStr, GUILayout.Width(50));
             _dedWalkAnimStr = GUILayout.TextField(_dedWalkAnimStr, GUILayout.Width(50));
             GUILayout.EndHorizontal();
@@ -242,28 +253,111 @@ namespace L0LeRModMenu
 
             if (GUILayout.Button("Apply", GUILayout.Width(100)))
             {
-                var grandpa = UnityEngine.Object.FindObjectOfType<AI_Grandpa>();
-                if (grandpa != null)
+                _cachedGrandpa = UnityEngine.Object.FindObjectOfType<AI_Grandpa>();
+                if (_cachedGrandpa != null)
                 {
-                    grandpa.AtCams = _dedAtCams;
-                    grandpa.AtRadio = _dedAtRadio;
-                    grandpa.InSecurityRoom = _dedInSecurity;
-                    grandpa.IsAngry = _dedIsAngry;
-                    grandpa.IsChasing = _dedIsChasing;
-                    grandpa.IsDying = _dedIsDying;
-                    grandpa.PlacingTrap = _dedPlacingTrap;
-                    grandpa.TrapPregnant = _dedDroppingTraps;
+                    ApplyGrandpaStates();
 
-                    if (float.TryParse(_dedDoorDistanceStr, out float doorDist)) grandpa.DoorDistance = doorDist;
-                    if (float.TryParse(_dedKillDistanceStr, out float killDist)) grandpa.DistanceJumpscare = killDist;
-                    if (float.TryParse(_dedRunAnimStr, out float runAnim)) grandpa.Run_Anim = runAnim;
-                    if (float.TryParse(_dedRunSpeedStr, out float runSpeed)) grandpa.Run_Speed = runSpeed;
-                    if (float.TryParse(_dedWalkAnimStr, out float walkAnim)) grandpa.Walk_Anim = walkAnim;
-                    if (float.TryParse(_dedWalkSpeedStr, out float walkSpeed)) grandpa.Walk_Speed = walkSpeed;
+                    if (TryParseFloat(_dedDoorDistanceStr, out float doorDist)) _cachedGrandpa.DoorDistance = doorDist;
+                    if (TryParseFloat(_dedKillDistanceStr, out float killDist)) _cachedGrandpa.DistanceJumpscare = killDist;
+                    if (TryParseFloat(_dedRunAnimStr, out float runAnim)) _cachedGrandpa.Run_Anim = runAnim;
+                    if (TryParseFloat(_dedRunSpeedStr, out float runSpeed)) _cachedGrandpa.Run_Speed = runSpeed;
+                    if (TryParseFloat(_dedWalkAnimStr, out float walkAnim)) _cachedGrandpa.Walk_Anim = walkAnim;
+                    if (TryParseFloat(_dedWalkSpeedStr, out float walkSpeed)) _cachedGrandpa.Walk_Speed = walkSpeed;
 
                     MelonLogger.Msg("ded pop");
                 }
+                else
+                {
+                    MelonLogger.Warning("AI_Grandpa not found on scene!");
+                }
             }
+        }
+
+        private void ApplyBabyStates()
+        {
+            if (_cachedBaby == null) return;
+            _cachedBaby.CalledGranny = _babyCallGranny;
+            _cachedBaby.Chasing = _forceBabyChase;
+        }
+
+        private void ApplyGrannyStates()
+        {
+            if (_cachedGranny != null)
+            {
+                _cachedGranny.AtDishes = _grannyAtDishes;
+                _cachedGranny.AtPiano = _grannyAtPiano;
+                _cachedGranny.IsAngry = _grannyIsAngry;
+                _cachedGranny.IsChasing = _grannyIsChasing;
+                _cachedGranny.IsDying = _grannyIsDying;
+                _cachedGranny.IsSearching = _grannyIsSearching;
+                _cachedGranny.PlacingTrap = _grannyPlacingTrap;
+            }
+
+            if (_cachedGrannyEyes != null)
+            {
+                _cachedGrannyEyes.PlayerSpotted = _forceGrannyChasingEyes;
+            }
+        }
+
+        private void ApplyGrandpaStates()
+        {
+            if (_cachedGrandpa == null) return;
+            _cachedGrandpa.AtCams = _dedAtCams;
+            _cachedGrandpa.AtRadio = _dedAtRadio;
+            _cachedGrandpa.InSecurityRoom = _dedInSecurity;
+            _cachedGrandpa.IsAngry = _dedIsAngry;
+            _cachedGrandpa.IsChasing = _dedIsChasing;
+            _cachedGrandpa.IsDying = _dedIsDying;
+            _cachedGrandpa.PlacingTrap = _dedPlacingTrap;
+            _cachedGrandpa.TrapPregnant = _dedDroppingTraps;
+        }
+
+        private static void DrawTextField(string label, ref string value)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(label, GUILayout.Width(160));
+            value = GUILayout.TextField(value, GUILayout.Width(80));
+            GUILayout.EndHorizontal();
+        }
+
+        private static bool TryParseFloat(string s, out float result)
+        {
+            if (string.IsNullOrWhiteSpace(s))
+            {
+                result = 0f;
+                return false;
+            }
+
+            return float.TryParse(s.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+        }
+    }
+
+    [HarmonyPatch(typeof(Input), nameof(Input.GetAxis))]
+    internal static class Patch_Input_GetAxis
+    {
+        private static bool Prefix(string axisName, ref float __result)
+        {
+            if (MainMod.IsMenuOpen && (axisName == "Mouse X" || axisName == "Mouse Y"))
+            {
+                __result = 0f;
+                return false;
+            }
+            return true;
+        }
+    }
+
+    [HarmonyPatch(typeof(Input), nameof(Input.GetAxisRaw))]
+    internal static class Patch_Input_GetAxisRaw
+    {
+        private static bool Prefix(string axisName, ref float __result)
+        {
+            if (MainMod.IsMenuOpen && (axisName == "Mouse X" || axisName == "Mouse Y"))
+            {
+                __result = 0f;
+                return false;
+            }
+            return true;
         }
     }
 }
