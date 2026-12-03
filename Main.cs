@@ -15,9 +15,8 @@ namespace L0LeRModMenu
     {
         public static bool IsMenuOpen { get; private set; } = false;
 
-        private Rect _windowRect = new Rect(100, 100, 450, 520);
+        private Rect _windowRect = new Rect(100, 100, 450, 530);
         private int _currentTab = 0;
-        private Vector2 _scrollPos = Vector2.zero;
         private GUI.WindowFunction _windowFunc;
 
         private bool _loopStates = false;
@@ -27,9 +26,11 @@ namespace L0LeRModMenu
         private Eyes_Granny _cachedGrannyEyes;
         private AI_Grandpa _cachedGrandpa;
 
+        // Baby
         private bool _babyCallGranny = false;
         private bool _forceBabyChase = false;
 
+        // Granny
         private bool _grannyAtDishes = false;
         private bool _grannyAtPiano = false;
         private string _grannyDoorDistanceStr = "3.0";
@@ -47,6 +48,7 @@ namespace L0LeRModMenu
         private string _grannyWalkAnimStr = "1.0";
         private string _grannyWalkSpeedStr = "2.0";
 
+        // Grandpa
         private bool _dedAtCams = false;
         private bool _dedAtRadio = false;
         private string _dedKillDistanceStr = "1.5";
@@ -96,51 +98,52 @@ namespace L0LeRModMenu
                 _windowFunc = DelegateSupport.ConvertDelegate<GUI.WindowFunction>(new Action<int>(DrawMenu));
             }
 
-            GUI.skin.window.normal.textColor = Color.white;
-            _windowRect = GUI.Window(0, _windowRect, _windowFunc, "<color=white><b>Issue's Hack Recode</b></color>");
+            _windowRect = GUI.Window(0, _windowRect, _windowFunc, "Issue's Hack Recode");
         }
 
         private void DrawMenu(int windowID)
         {
             GUI.DragWindow(new Rect(0, 0, _windowRect.width, 20));
 
-            _loopStates = GUILayout.Toggle(_loopStates, "Loop AI States (удерживать флаги каждый кадр)");
-            GUILayout.Space(5);
+            float y = 25f;
 
-            string[] tabs = { "Baby_AI", "Granny_AI", "Grandpa_AI" };
-            _currentTab = GUILayout.Toolbar(_currentTab, tabs);
+            _loopStates = GUI.Toggle(new Rect(15, y, 420, 22), _loopStates, "Loop AI States (удерживать флаги каждый кадр)");
+            y += 28f;
 
-            _scrollPos = GUILayout.BeginScrollView(_scrollPos);
-            GUILayout.BeginVertical();
-            GUILayout.Space(10);
+            if (GUI.Button(new Rect(15, y, 135, 25), _currentTab == 0 ? "[ Baby_AI ]" : "Baby_AI"))
+                _currentTab = 0;
+            if (GUI.Button(new Rect(157, y, 135, 25), _currentTab == 1 ? "[ Granny_AI ]" : "Granny_AI"))
+                _currentTab = 1;
+            if (GUI.Button(new Rect(300, y, 135, 25), _currentTab == 2 ? "[ Grandpa_AI ]" : "Grandpa_AI"))
+                _currentTab = 2;
+
+            y += 35f;
 
             switch (_currentTab)
             {
                 case 0:
-                    DrawBabyTab();
+                    DrawBabyTab(y);
                     break;
                 case 1:
-                    DrawGrannyTab();
+                    DrawGrannyTab(y);
                     break;
                 case 2:
-                    DrawGrandpaTab();
+                    DrawGrandpaTab(y);
                     break;
             }
-
-            GUILayout.EndVertical();
-            GUILayout.EndScrollView();
         }
 
-        private void DrawBabyTab()
+        private void DrawBabyTab(float y)
         {
-            GUILayout.Label("<b>Baby manipulation</b>");
+            GUI.Label(new Rect(15, y, 420, 22), "Baby manipulation");
+            y += 26f;
 
-            _babyCallGranny = GUILayout.Toggle(_babyCallGranny, "Call Granny");
-            _forceBabyChase = GUILayout.Toggle(_forceBabyChase, "Force Baby Chase Player");
+            _babyCallGranny = GUI.Toggle(new Rect(15, y, 420, 22), _babyCallGranny, "Call Granny");
+            y += 24f;
+            _forceBabyChase = GUI.Toggle(new Rect(15, y, 420, 22), _forceBabyChase, "Force Baby Chase Player");
+            y += 34f;
 
-            GUILayout.Space(10);
-
-            if (GUILayout.Button("Apply", GUILayout.Width(100)))
+            if (GUI.Button(new Rect(15, y, 110, 28), "Apply"))
             {
                 _cachedBaby = UnityEngine.Object.FindObjectOfType<AI_Baby>();
                 if (_cachedBaby != null)
@@ -155,41 +158,31 @@ namespace L0LeRModMenu
             }
         }
 
-        private void DrawGrannyTab()
+        private void DrawGrannyTab(float y)
         {
-            GUILayout.Label("<b>Granny manipulation</b>");
+            GUI.Label(new Rect(15, y, 420, 22), "Granny manipulation");
+            y += 24f;
 
-            _grannyAtDishes = GUILayout.Toggle(_grannyAtDishes, "Force Granny Be At Dishes");
-            _grannyAtPiano = GUILayout.Toggle(_grannyAtPiano, "Force Granny Be At Piano");
-            _forceGrannyChasingEyes = GUILayout.Toggle(_forceGrannyChasingEyes, "Force Granny Chasing Player (Eyes)");
-            _grannyIsAngry = GUILayout.Toggle(_grannyIsAngry, "Force Granny Be Angry");
-            _grannyIsChasing = GUILayout.Toggle(_grannyIsChasing, "Force Granny Chasing Player");
-            _grannyIsDying = GUILayout.Toggle(_grannyIsDying, "Kill Granny");
-            _grannyIsSearching = GUILayout.Toggle(_grannyIsSearching, "Force Granny Searching");
-            _grannyPlacingTrap = GUILayout.Toggle(_grannyPlacingTrap, "Force Granny Drop BearTrap");
+            _grannyAtDishes = GUI.Toggle(new Rect(15, y, 420, 22), _grannyAtDishes, "Force Granny Be At Dishes"); y += 24f;
+            _grannyAtPiano = GUI.Toggle(new Rect(15, y, 420, 22), _grannyAtPiano, "Force Granny Be At Piano"); y += 24f;
+            _forceGrannyChasingEyes = GUI.Toggle(new Rect(15, y, 420, 22), _forceGrannyChasingEyes, "Force Granny Chasing Player (Eyes)"); y += 24f;
+            _grannyIsAngry = GUI.Toggle(new Rect(15, y, 420, 22), _grannyIsAngry, "Force Granny Be Angry"); y += 24f;
+            _grannyIsChasing = GUI.Toggle(new Rect(15, y, 420, 22), _grannyIsChasing, "Force Granny Chasing Player"); y += 24f;
+            _grannyIsDying = GUI.Toggle(new Rect(15, y, 420, 22), _grannyIsDying, "Kill Granny"); y += 24f;
+            _grannyIsSearching = GUI.Toggle(new Rect(15, y, 420, 22), _grannyIsSearching, "Force Granny Searching"); y += 24f;
+            _grannyPlacingTrap = GUI.Toggle(new Rect(15, y, 420, 22), _grannyPlacingTrap, "Force Granny Drop BearTrap"); y += 28f;
 
-            GUILayout.Space(5);
+            DrawTextField(ref y, "Granny DoorDistance:", ref _grannyDoorDistanceStr);
+            DrawTextField(ref y, "Granny KillDistance:", ref _grannyKillDistanceStr);
+            DrawTextField(ref y, "Granny Eyes Color:", ref _grannyEyesColorStr);
+            DrawTextField(ref y, "Granny ViewRange:", ref _grannyViewRangeStr);
 
-            DrawTextField("Granny DoorDistance:", ref _grannyDoorDistanceStr);
-            DrawTextField("Granny KillDistance:", ref _grannyKillDistanceStr);
-            DrawTextField("Granny Eyes Color:", ref _grannyEyesColorStr);
-            DrawTextField("Granny ViewRange:", ref _grannyViewRangeStr);
+            DrawDoubleTextField(ref y, "Granny RunSpeed / Anim:", ref _grannyRunSpeedStr, ref _grannyRunAnimStr);
+            DrawDoubleTextField(ref y, "Granny WalkSpeed / Anim:", ref _grannyWalkSpeedStr, ref _grannyWalkAnimStr);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny RunSpeed / Anim:", GUILayout.Width(160));
-            _grannyRunSpeedStr = GUILayout.TextField(_grannyRunSpeedStr, GUILayout.Width(50));
-            _grannyRunAnimStr = GUILayout.TextField(_grannyRunAnimStr, GUILayout.Width(50));
-            GUILayout.EndHorizontal();
+            y += 8f;
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Granny WalkSpeed / Anim:", GUILayout.Width(160));
-            _grannyWalkSpeedStr = GUILayout.TextField(_grannyWalkSpeedStr, GUILayout.Width(50));
-            _grannyWalkAnimStr = GUILayout.TextField(_grannyWalkAnimStr, GUILayout.Width(50));
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(10);
-
-            if (GUILayout.Button("Apply", GUILayout.Width(100)))
+            if (GUI.Button(new Rect(15, y, 110, 28), "Apply"))
             {
                 _cachedGranny = UnityEngine.Object.FindObjectOfType<AI_Granny>();
                 _cachedGrannyEyes = UnityEngine.Object.FindObjectOfType<Eyes_Granny>();
@@ -219,39 +212,29 @@ namespace L0LeRModMenu
             }
         }
 
-        private void DrawGrandpaTab()
+        private void DrawGrandpaTab(float y)
         {
-            GUILayout.Label("<b>ded manipulation</b>");
+            GUI.Label(new Rect(15, y, 420, 22), "ded manipulation");
+            y += 24f;
 
-            _dedAtCams = GUILayout.Toggle(_dedAtCams, "Force Ded Be in Cams");
-            _dedAtRadio = GUILayout.Toggle(_dedAtRadio, "Force Ded Dance in Radio");
-            _dedInSecurity = GUILayout.Toggle(_dedInSecurity, "Force Ded be in security");
-            _dedIsAngry = GUILayout.Toggle(_dedIsAngry, "Force Ded be Angry at Player");
-            _dedIsChasing = GUILayout.Toggle(_dedIsChasing, "Force Ded Chase Player");
-            _dedIsDying = GUILayout.Toggle(_dedIsDying, "Kill Ded");
-            _dedPlacingTrap = GUILayout.Toggle(_dedPlacingTrap, "Force Ded Drop Trap");
-            _dedDroppingTraps = GUILayout.Toggle(_dedDroppingTraps, "Force Ded Dropping Trap's");
+            _dedAtCams = GUI.Toggle(new Rect(15, y, 420, 22), _dedAtCams, "Force Ded Be in Cams"); y += 24f;
+            _dedAtRadio = GUI.Toggle(new Rect(15, y, 420, 22), _dedAtRadio, "Force Ded Dance in Radio"); y += 24f;
+            _dedInSecurity = GUI.Toggle(new Rect(15, y, 420, 22), _dedInSecurity, "Force Ded be in security"); y += 24f;
+            _dedIsAngry = GUI.Toggle(new Rect(15, y, 420, 22), _dedIsAngry, "Force Ded be Angry at Player"); y += 24f;
+            _dedIsChasing = GUI.Toggle(new Rect(15, y, 420, 22), _dedIsChasing, "Force Ded Chase Player"); y += 24f;
+            _dedIsDying = GUI.Toggle(new Rect(15, y, 420, 22), _dedIsDying, "Kill Ded"); y += 24f;
+            _dedPlacingTrap = GUI.Toggle(new Rect(15, y, 420, 22), _dedPlacingTrap, "Force Ded Drop Trap"); y += 24f;
+            _dedDroppingTraps = GUI.Toggle(new Rect(15, y, 420, 22), _dedDroppingTraps, "Force Ded Dropping Trap's"); y += 28f;
 
-            GUILayout.Space(5);
+            DrawTextField(ref y, "Ded DoorDistance:", ref _dedDoorDistanceStr);
+            DrawTextField(ref y, "Ded KillDistance:", ref _dedKillDistanceStr);
 
-            DrawTextField("Ded DoorDistance:", ref _dedDoorDistanceStr);
-            DrawTextField("Ded KillDistance:", ref _dedKillDistanceStr);
+            DrawDoubleTextField(ref y, "Ded RunSpeed / Anim:", ref _dedRunSpeedStr, ref _dedRunAnimStr);
+            DrawDoubleTextField(ref y, "Ded WalkSpeed / Anim:", ref _dedWalkSpeedStr, ref _dedWalkAnimStr);
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Ded RunSpeed / Anim:", GUILayout.Width(160));
-            _dedRunSpeedStr = GUILayout.TextField(_dedRunSpeedStr, GUILayout.Width(50));
-            _dedRunAnimStr = GUILayout.TextField(_dedRunAnimStr, GUILayout.Width(50));
-            GUILayout.EndHorizontal();
+            y += 8f;
 
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Ded WalkSpeed / Anim:", GUILayout.Width(160));
-            _dedWalkSpeedStr = GUILayout.TextField(_dedWalkSpeedStr, GUILayout.Width(50));
-            _dedWalkAnimStr = GUILayout.TextField(_dedWalkAnimStr, GUILayout.Width(50));
-            GUILayout.EndHorizontal();
-
-            GUILayout.Space(10);
-
-            if (GUILayout.Button("Apply", GUILayout.Width(100)))
+            if (GUI.Button(new Rect(15, y, 110, 28), "Apply"))
             {
                 _cachedGrandpa = UnityEngine.Object.FindObjectOfType<AI_Grandpa>();
                 if (_cachedGrandpa != null)
@@ -272,6 +255,21 @@ namespace L0LeRModMenu
                     MelonLogger.Warning("AI_Grandpa not found on scene!");
                 }
             }
+        }
+
+        private static void DrawTextField(ref float y, string label, ref string value)
+        {
+            GUI.Label(new Rect(15, y, 175, 22), label);
+            value = GUI.TextField(new Rect(195, y, 90, 22), value);
+            y += 26f;
+        }
+
+        private static void DrawDoubleTextField(ref float y, string label, ref string value1, ref string value2)
+        {
+            GUI.Label(new Rect(15, y, 175, 22), label);
+            value1 = GUI.TextField(new Rect(195, y, 55, 22), value1);
+            value2 = GUI.TextField(new Rect(258, y, 55, 22), value2);
+            y += 26f;
         }
 
         private void ApplyBabyStates()
@@ -311,14 +309,6 @@ namespace L0LeRModMenu
             _cachedGrandpa.IsDying = _dedIsDying;
             _cachedGrandpa.PlacingTrap = _dedPlacingTrap;
             _cachedGrandpa.TrapPregnant = _dedDroppingTraps;
-        }
-
-        private static void DrawTextField(string label, ref string value)
-        {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(label, GUILayout.Width(160));
-            value = GUILayout.TextField(value, GUILayout.Width(80));
-            GUILayout.EndHorizontal();
         }
 
         private static bool TryParseFloat(string s, out float result)
